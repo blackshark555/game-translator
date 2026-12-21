@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#081426">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>مترجم الألعاب السريع — بدون إعلانات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root {
+    --bg: #071222;
+    --panel: #0f223d;
+    --panel-2: #162f52;
+    --accent: #10b981;
+    --accent-blue: #2563eb;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: rgba(148, 197, 255, 0.22);
+    --danger: #ef4444;
+    --font: 'Cairo', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    background: linear-gradient(180deg, #071222 0%, #0b1e38 100%);
+    color: var(--text);
+    font-family: var(--font);
+    overflow-x: hidden;
+  }
+
+  .app {
+    width: min(100%, 640px);
+    margin: 0 auto;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  header small {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .lang-select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-family: var(--font);
+    font-size: 0.9rem;
+    min-height: 44px;
+    outline: none;
+  }
+
+  .camera-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #030912;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  video, #previewImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #previewImg { display: none; }
+
+  .cam-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.92rem;
+    background: radial-gradient(circle at center, rgba(37, 99, 235, 0.14), transparent 70%);
+  }
+
+  /* إطار تحديد منطقة الترجمة فقط لدقة وسرعة أعلى */
+  .focus-frame {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 10%;
+    height: 36%;
+    border: 2px dashed rgba(16, 185, 129, 0.92);
+    border-radius: 12px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+    display: none;
+  }
+
+  .focus-frame span {
+    position: absolute;
+    top: -26px;
+    right: 8px;
+    background: rgba(16, 185, 129, 0.92);
+    color: #032016;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  button, .file-btn {
+    min-height: 48px;
+    border: none;
+    border-radius: 14px;
+    font-family: var(--font);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+    text-decoration: none;
+  }
+
+  button:active, .file-btn:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .btn-primary { background: var(--accent); color: #042419; }
+  .btn-blue { background: var(--accent-blue); color: #fff; }
+  .btn-dark { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .span-2 { grid-column: 1 / -1; }
+
+  .file-btn input { display: none; }
+
+  .status {
+    font-size: 0.85rem;
+    color: #bae6fd;
+    text-align: center;
+    min-height: 22px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .ar-output {
+    min-height: 68px;
+    font-size: clamp(1.15rem, 3.8vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.7;
+    color: #ecfdf5;
+    word-wrap: break-word;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 64px;
+    resize: vertical;
+    background: rgba(7, 18, 34, 0.7);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    font-family: var(--font);
+    font-size: 16px;
+    direction: ltr;
+    text-align: left;
+    outline: none;
+  }
+
+  .mini-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .mini-btn {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .hint {
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  canvas { display: none; }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div>
+      <h1>مترجم الألعاب المباشر</h1>
+      <small>بدون إعلانات · ترجمة فورية فقط</small>
+    </div>
+    <select id="srcLang" class="lang-select" aria-label="لغة اللعبة">
+      <option value="eng|en">إنجليزي</option>
+      <option value="fra|fr">فرنسي</option>
+      <option value="spa|es">إسباني</option>
+      <option value="deu|de">ألماني</option>
+      <option value="ita|it">إيطالي</option>
+      <option value="jpn|ja">ياباني</option>
+    </select>
+  </header>
+
+  <section class="camera-box" aria-label="شاشة الكاميرا">
+    <video id="video" playsinline autoplay muted></video>
+    <img id="previewImg" alt="اللقطة الملتقطة">
+    <div id="focusFrame" class="focus-frame"><span>ضع الترجمة هنا</span></div>
+    <div id="camPlaceholder" class="cam-placeholder">
+      <div>اضغط <strong>تشغيل الكاميرا</strong> ووجّه الهاتف نحو ترجمة التلفاز</div>
+      <div style="font-size:0.8rem;">أو استخدم زر <strong>التقاط صورة</strong> مباشرة بدون بث مستمر</div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <button type="button" id="btnCam" class="btn-blue">تشغيل الكاميرا</button>
+    <label class="file-btn btn-dark">
+      التقاط صورة
+      <input type="file" id="fileInput" accept="image/*" capture="environment">
+    </label>
+    <button type="button" id="btnScan" class="btn-primary" disabled>التقط وترجم الآن</button>
+    <button type="button" id="btnAuto" class="btn-dark" disabled>ترجمة تلقائية (3 ث)</button>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite">جاهز — اختر لغة اللعبة ثم شغّل الكاميرا.</div>
+
+  <section class="card">
+    <div class="card-label">
+      <span>الترجمة العربية</span>
+      <div class="mini-actions">
+        <button type="button" id="btnCopy" class="mini-btn">نسخ</button>
+        <button type="button" id="btnClear" class="mini-btn">مسح</button>
+      </div>
+    </div>
+    <div id="arOutput" class="ar-output">ستظهر الترجمة العربية هنا بخط واضح وكبير...</div>
+  </section>
+
+  <section class="card">
+    <div class="card-label">
+      <span>النص المقروء من الشاشة (يمكنك تعديله أو كتابة نص مباشرة)</span>
+      <button type="button" id="btnTranslateText" class="mini-btn">ترجم النص</button>
+    </div>
+    <textarea id="srcText" placeholder="Text will appear here..."></textarea>
+  </section>
+
+  <div class="hint">
+    لأفضل دقة: اقترب قليلاً من التلفاز وضع سطر الترجمة داخل الإطار الأخضر.<br>
+    ملاحظة: الكاميرا المباشرة في متصفح الهاتف تعمل على رابط <strong>https://</strong>، ويمكن دائماً استخدام زر «التقاط صورة» مباشرة.
+  </div>
+</main>
+
+<canvas id="canvas"></canvas>
+
+<script>
+(() => {
+  const video = document.getElementById('video');
+  const previewImg = document.getElementById('previewImg');
+  const camPlaceholder = document.getElementById('camPlaceholder');
+  const focusFrame = document.getElementById('focusFrame');
+  const canvas = document.getElementById('canvas');
+  const btnCam = document.getElementById('btnCam');
+  const btnScan = document.getElementById('btnScan');
+  const btnAuto = document.getElementById('btnAuto');
+  const fileInput = document.getElementById('fileInput');
+  const srcLang = document.getElementById('srcLang');
+  const srcText = document.getElementById('srcText');
+  const arOutput = document.getElementById('arOutput');
+  const statusEl = document.getElementById('status');
+  const btnTranslateText = document.getElementById('btnTranslateText');
+  const btnCopy = document.getElementById('btnCopy');
+  const btnClear = document.getElementById('btnClear');
+
+  let stream = null;
+  let autoTimer = null;
+  let busy = false;
+  let lastOcrText = '';
+  let worker = null;
+  let workerLang = '';
+
+  function setStatus(msg) {
+    statusEl.textContent = msg;
+  }
+
+  function getLangs() {
+    const [ocr, api] = srcLang.value.split('|');
+    return { ocr, api };
+  }
+
+  async function ensureWorker(ocrCode) {
+    if (worker && workerLang === ocrCode) return worker;
+    setStatus('جارٍ تجهيز قارئ النصوص لأول مرة...');
+    if (worker) {
+      try { await worker.terminate(); } catch (_) {}
+      worker = null;
+    }
+    worker = await Tesseract.createWorker(ocrCode);
+    workerLang = ocrCode;
+    return worker;
+  }
+
+  async function toggleCamera() {
+    if (stream) {
+      stopAuto();
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      video.srcObject = null;
+      btnCam.textContent = 'تشغيل الكاميرا';
+      btnCam.className = 'btn-blue';
+      btnScan.disabled = true;
+      btnAuto.disabled = true;
+      focusFrame.style.display = 'none';
+      previewImg.style.display = 'none';
+      camPlaceholder.style.display = 'flex';
+      setStatus('تم إيقاف الكاميرا.');
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('الكاميرا المباشرة تتطلب https:// — استخدم زر "التقاط صورة" بالجانب.');
+      return;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      video.style.display = 'block';
+      previewImg.style.display = 'none';
+      camPlaceholder.style.display = 'none';
+      focusFrame.style.display = 'block';
+      btnCam.textContent = 'إيقاف الكاميرا';
+      btnCam.className = 'btn-danger';
+      btnScan.disabled = false;
+      btnAuto.disabled = false;
+      setStatus('الكاميرا تعمل — وجّه الإطار الأخضر نحو الترجمة.');
+    } catch (err) {
+      setStatus('تعذّر فتح الكاميرا المباشرة — يمكنك استخدام زر "التقاط صورة".');
+    }
+  }
+
+  function grabCroppedVideoCanvas() {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    // قص منطقة الإطار الأخضر فقط (الجزء السفلي الأوسط) لتسريع القراءة
+    const sx = Math.round(vw * 0.06);
+    const sw = Math.round(vw * 0.88);
+    const sy = Math.round(vh * 0.54);
+    const sh = Math.round(vh * 0.36);
+    canvas.width = sw;
+    canvas.height = sh;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+    return canvas;
+  }
+
+  async function translateToArabic(text, apiCode) {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${apiCode}|ar`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('network');
+    const data = await res.json();
+    const translated = data?.responseData?.translatedText || '';
+    return translated.trim();
+  }
+
+  async function runOcrOnSource(sourceCanvas, skipIfSame = false) {
+    if (busy || !sourceCanvas) return;
+    busy = true;
+    btnScan.disabled = true;
+    try {
+      const { ocr, api } = getLangs();
+      const w = await ensureWorker(ocr);
+      setStatus('جارٍ قراءة النص...');
+      const { data } = await w.recognize(sourceCanvas);
+      const raw = (data?.text || '').replace(/\s+/g, ' ').trim();
+
+      if (!raw || raw.length < 2) {
+        if (!skipIfSame) setStatus('لم يُكتشف نص واضح — اقترب قليلاً وحاول مجدداً.');
+        return;
+      }
+
+      if (skipIfSame && raw === lastOcrText) {
+        setStatus('لا يوجد سطر جديد بعد...');
+        return;
+      }
+
+      lastOcrText = raw;
+      srcText.value = raw;
+      setStatus('جارٍ الترجمة إلى العربية...');
+      const ar = await translateToArabic(raw, api);
+      arOutput.textContent = ar || 'تعذّرت الترجمة حالياً، حاول مرة أخرى.';
+      setStatus('تمت الترجمة بنجاح.');
+    } catch (err) {
+      setStatus('حدث خطأ في الاتصال أو القراءة — تأكد من الإنترنت وحاول مجدداً.');
+    } finally {
+      busy = false;
+      if (stream) btnScan.disabled = false;
+    }
+  }
+
+  function stopAuto() {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    btnAuto.textContent = 'ترجمة تلقائية (3 ث)';
+    btnAuto.className = 'btn-dark';
+  }
+
+  function toggleAuto() {
+    if (autoTimer) {
+      stopAuto();
+      setStatus('تم إيقاف الترجمة التلقائية.');
+      return;
+    }
+    btnAuto.textContent = 'إيقاف التلقائي';
+    btnAuto.className = 'btn-danger';
+    setStatus('الترجمة التلقائية تعمل كل 3 ثوانٍ...');
+    runOcrOnSource(grabCroppedVideoCanvas(), true);
+    autoTimer = setInterval(() => {
+      if (stream && !busy) {
+        runOcrOnSource(grabCroppedVideoCanvas(), true);
+      }
+    }, 3000);
+  }
+
+  btnCam.addEventListener('click', toggleCamera);
+  btnScan.addEventListener('click', () => runOcrOnSource(grabCroppedVideoCanvas(), false));
+  btnAuto.addEventListener('click', toggleAuto);
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    stopAuto();
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1100;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      previewImg.src = canvas.toDataURL('image/jpeg', 0.85);
+      previewImg.style.display = 'block';
+      video.style.display = 'none';
+      camPlaceholder.style.display = 'none';
+      focusFrame.style.display = 'none';
+      runOcrOnSource(canvas, false);
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+    fileInput.value = '';
+  });
+
+  btnTranslateText.addEventListener('click', async () => {
+    const txt = srcText.value.trim();
+    if (!txt) return;
+    setStatus('جارٍ الترجمة...');
+    try {
+      const { api } = getLangs();
+      const ar = await translateToArabic(txt, api);
+      arOutput.textContent = ar || 'تعذّرت الترجمة.';
+      setStatus('تمت الترجمة.');
+    } catch (_) {
+      setStatus('تعذّر الاتصال بخدمة الترجمة.');
+    }
+  });
+
+  btnCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(arOutput.textContent.trim());
+      setStatus('تم نسخ الترجمة العربية.');
+    } catch (_) {
+      setStatus('اضغط مطوّلاً على النص لنسخه.');
+    }
+  });
+
+  btnClear.addEventListener('click', () => {
+    srcText.value = '';
+    lastOcrText = '';
+    arOutput.textContent = 'ستظهر الترجمة العربية هنا بخط واضح وكبير...';
+    setStatus('تم المسح.');
+  });
+})();
+</script>
+</body>
+</html>
